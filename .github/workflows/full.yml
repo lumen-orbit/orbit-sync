@@ -48,6 +48,9 @@ jobs:
       STORE_SECRET: ${{ secrets.STORE_SECRET }}
       STORE_PUBLIC: ${{ secrets.STORE_PUBLIC }}
       STORE_PRIVATE: ${{ secrets.STORE_PRIVATE }}
+      # where last night's list comes from ("bucket" = the private store) and whether the database is still written ("off")
+      MEMORY_MODE: ${{ vars.MEMORY_MODE }}
+      MEMORY_DB: ${{ vars.MEMORY_DB }}
       IN_TARGET: ${{ inputs.target }}
       IN_NOTIFY: ${{ github.event_name == 'schedule' && 'true' || (inputs.notify && 'true' || 'false') }}
       IN_BUDGET: ${{ inputs.budget || '2000' }}
