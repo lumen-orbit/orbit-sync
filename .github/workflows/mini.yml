@@ -62,6 +62,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: mode
+        # repository variables are plain settings, not secrets: show what this run received
+        run: echo "MEMORY_MODE=[${MEMORY_MODE}] MEMORY_DB=[${MEMORY_DB}]"
       - name: install
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: open
