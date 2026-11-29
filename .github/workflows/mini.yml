@@ -45,7 +45,8 @@ jobs:
       STORE_SECRET: ${{ secrets.STORE_SECRET }}
       STORE_PUBLIC: ${{ secrets.STORE_PUBLIC }}
       STORE_PRIVATE: ${{ secrets.STORE_PRIVATE }}
-      MEMORY_MODE: ${{ vars.MEMORY_MODE }}
+      # fixed: last night's list comes from the private store (bucket-first P4); the database is still written too
+      MEMORY_MODE: "bucket"
       MEMORY_DB: ${{ vars.MEMORY_DB }}
       IN_NOTIFY: "true"
       IN_BUDGET: ${{ inputs.budget || '300' }}
