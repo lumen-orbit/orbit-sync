@@ -33,11 +33,12 @@ concurrency:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 330
     env:
       QUIET_LOGS: ${{ inputs.verbose && '0' || 'warn' }}
       DB_URL: ${{ secrets.DB_URL }}
@@ -45,6 +46,20 @@ jobs:
       LOGO_KEY: ${{ secrets.LOGO_KEY }}
       DATA_KEY: ${{ secrets.DATA_KEY }}
     steps:
+      - name: wait
+        # production runs never overlap: wait for any OLDER nightly / full / manual / weekly run still in progress
+        # (the nightly has its own lock, so nothing can cancel a waiting nightly part; only older runs count, so two
+        # runs can't wait on each other)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 150); do
+            busy=$(gh run list -R "$GITHUB_REPOSITORY" -L 40 --json databaseId,status,workflowName --jq "[.[] | select(.databaseId < $GITHUB_RUN_ID and (.status == \"in_progress\" or .status == \"queued\") and ([\"nightly\",\"full\",\"manual\",\"weekly-a\",\"weekly-b\"] | index(.workflowName)))] | length")
+            if [ "$busy" = "0" ]; then exit 0; fi
+            echo "an older production run is still going ($busy); waiting a minute"
+            sleep 60
+          done
+          echo "still busy after 150 minutes"; exit 1
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: true
