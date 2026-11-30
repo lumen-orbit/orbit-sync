@@ -80,7 +80,7 @@ jobs:
           STORE_SECRET: ${{ secrets.STORE_SECRET }}
           STORE_PUBLIC: ${{ secrets.STORE_PUBLIC }}
           STORE_PRIVATE: ${{ secrets.STORE_PRIVATE }}
-          MEMORY_MODE: ${{ vars.MEMORY_MODE }}
+          MEMORY_MODE: "bucket"
           MEMORY_DB: ${{ vars.MEMORY_DB }}
           IN_BUDGET: ${{ inputs.budget || '3000' }}
           IN_LOOKUP: ${{ inputs.lookup && '1' || '0' }}
