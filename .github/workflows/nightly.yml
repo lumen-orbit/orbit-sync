@@ -83,7 +83,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in $(seq 1 150); do
-            busy=$(gh run list -R "$GITHUB_REPOSITORY" -L 40 --json databaseId,status,workflowName --jq "[.[] | select(.databaseId < $GITHUB_RUN_ID and (.status == \"in_progress\" or .status == \"queued\") and ([\"nightly\",\"full\",\"manual\",\"weekly-a\",\"weekly-b\"] | index(.workflowName)))] | length")
+            # count OLDER production runs still queued or in progress; if the check itself fails, go ahead
+            if ! busy=$(gh run list -R "$GITHUB_REPOSITORY" -L 40 --json databaseId,status,workflowName --jq '[.[] | .workflowName as $w | select(.databaseId < '"$GITHUB_RUN_ID"' and (.status == "in_progress" or .status == "queued") and ((["nightly","full","manual","weekly-a","weekly-b"] | index($w)) != null))] | length'); then
+              echo "could not check other runs; going ahead"; exit 0
+            fi
             if [ "$busy" = "0" ]; then exit 0; fi
             echo "an older production run is still going ($busy); waiting a minute"
             sleep 60
