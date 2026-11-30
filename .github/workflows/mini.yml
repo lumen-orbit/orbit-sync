@@ -1,17 +1,20 @@
 name: mini
 
+# TEST ONLY, by hand only: a small nightly against the TEST database and the TEST buckets (Bengaluru area, one
+# twelfth of the boards), with the report email (marked "TEST ·"). Production is written only by nightly.yml.
+# It reads the vault but never writes it back, and has its own lock (shared with test-nightly), so it can't block,
+# cancel or overlap a production nightly part.
 on:
-  # Manual only: the nightly for one twelfth of the boards (~175), with the report email. It does not publish the
-  # snapshot or clean up (only the last part of a run does that), so the site is not rebuilt. Shares the "sync" queue
-  # with nightly.yml so the two never run at once: start it only when no nightly part is waiting in the queue, or
-  # the waiting one is cancelled.
   workflow_dispatch:
     inputs:
       part:
         description: "Which twelfth of the boards"
         type: choice
         default: "1/12"
-        options: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12"]
+        options: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"]
+      area:
+        description: "Area (comma-separated)"
+        default: "bengaluru"
       budget:
         description: "Budget"
         default: "300"
@@ -21,11 +24,11 @@ on:
         default: false
 
 concurrency:
-  group: sync
+  group: sync-test
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   run:
@@ -33,56 +36,44 @@ jobs:
     timeout-minutes: 45
     env:
       QUIET_LOGS: ${{ inputs.verbose && '0' || 'warn' }}
-      DB_URL: ${{ secrets.DB_URL }}
-      DB_KEY: ${{ secrets.DB_KEY }}
+      DB_URL: ${{ secrets.TEST_DB_URL }}
+      DB_KEY: ${{ secrets.TEST_DB_KEY }}
       MAIL_KEY: ${{ secrets.MAIL_KEY }}
       MAIL_TO: ${{ secrets.MAIL_TO }}
       MAIL_FROM: ${{ secrets.MAIL_FROM }}
       MAIL_REPLY: ${{ secrets.MAIL_REPLY }}
       DATA_KEY: ${{ secrets.DATA_KEY }}
-      STORE_URL: ${{ secrets.STORE_URL }}
-      STORE_ID: ${{ secrets.STORE_ID }}
-      STORE_SECRET: ${{ secrets.STORE_SECRET }}
-      STORE_PUBLIC: ${{ secrets.STORE_PUBLIC }}
-      STORE_PRIVATE: ${{ secrets.STORE_PRIVATE }}
-      # fixed: last night's list comes from the private store (bucket-first P4); the database is still written too
-      MEMORY_MODE: "bucket"
-      MEMORY_DB: ${{ vars.MEMORY_DB }}
+      STORE_URL: ${{ secrets.TEST_STORE_URL }}
+      STORE_ID: ${{ secrets.TEST_STORE_ID }}
+      STORE_SECRET: ${{ secrets.TEST_STORE_SECRET }}
+      STORE_PUBLIC: ${{ secrets.TEST_STORE_PUBLIC }}
+      STORE_PRIVATE: ${{ secrets.TEST_STORE_PRIVATE }}
+      # as test-nightly: database mode until test's bucket state is refreshed (bucket-first-todo.md, "Test first")
+      MEMORY_MODE: ${{ vars.TEST_MEMORY_MODE }}
+      MEMORY_DB: ${{ vars.TEST_MEMORY_DB }}
+      ONLY_CITIES: ${{ inputs.area || 'bengaluru' }}
       IN_NOTIFY: "true"
       IN_BUDGET: ${{ inputs.budget || '300' }}
       IN_LOOKUP: "0"
-      IN_REBUILD: "0"
       IN_PART: ${{ inputs.part || '1/12' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          persist-credentials: true
-      - name: latest
-        run: git fetch -q --depth=1 origin "$GITHUB_REF_NAME" && git reset -q --hard FETCH_HEAD
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
-      - name: mode
-        # repository variables are plain settings, not secrets: show what this run received
-        run: echo "MEMORY_MODE=[${MEMORY_MODE}] MEMORY_DB=[${MEMORY_DB}]"
       - name: install
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: check
+        # never run against production: the test secrets must exist and differ from the production ones
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$DB_KEY" ] || [ -z "$STORE_PUBLIC" ]; then echo "TEST_DB_* / TEST_STORE_* secrets are not set"; exit 1; fi
+          case "$STORE_PUBLIC" in *test*) ;; *) echo "TEST_STORE_PUBLIC is not a test bucket"; exit 1;; esac
+      - name: mode
+        run: echo "TEST run · MEMORY_MODE=[${MEMORY_MODE}] MEMORY_DB=[${MEMORY_DB}] · part ${IN_PART} · area ${ONLY_CITIES}"
       - name: open
         run: node dist/vault.mjs open
       - name: step
         run: node dist/nightly.mjs
-      - name: seal
-        if: ${{ !cancelled() }}
-        run: node dist/vault.mjs seal
-      - name: save
-        if: ${{ !cancelled() }}
-        run: |
-          date -u +"Last sync: %Y-%m-%d %H:%M UTC" > STATUS.md
-          git config user.name "orbit-sync"
-          git config user.email "orbit-sync@users.noreply.github.com"
-          git add vault.bin STATUS.md
-          if ! git diff --cached --quiet; then
-            git commit -q -m "sync $(date -u +%Y-%m-%d)"
-            git pull -q --rebase && git push -q
-          fi
