@@ -48,8 +48,8 @@ jobs:
       STORE_SECRET: ${{ secrets.TEST_STORE_SECRET }}
       STORE_PUBLIC: ${{ secrets.TEST_STORE_PUBLIC }}
       STORE_PRIVATE: ${{ secrets.TEST_STORE_PRIVATE }}
-      # as test-nightly: database mode until test's bucket state is refreshed (bucket-first-todo.md, "Test first")
-      MEMORY_MODE: ${{ vars.TEST_MEMORY_MODE }}
+      # as nightly.yml: memory always from the private store (bucket)
+      MEMORY_MODE: "bucket"
       MEMORY_DB: ${{ vars.TEST_MEMORY_DB }}
       ONLY_CITIES: ${{ inputs.area || 'bengaluru' }}
       IN_NOTIFY: "true"

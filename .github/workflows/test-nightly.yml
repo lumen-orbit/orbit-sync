@@ -46,7 +46,7 @@ jobs:
       STORE_PUBLIC: ${{ secrets.TEST_STORE_PUBLIC }}
       STORE_PRIVATE: ${{ secrets.TEST_STORE_PRIVATE }}
       # as in nightly.yml, for the test run
-      MEMORY_MODE: ${{ vars.TEST_MEMORY_MODE }}
+      MEMORY_MODE: "bucket"
       MEMORY_DB: ${{ vars.TEST_MEMORY_DB }}
       ONLY_CITIES: ${{ inputs.area || 'bengaluru' }}
       IN_NOTIFY: ${{ inputs.notify && 'true' || 'false' }}
